@@ -12037,6 +12037,50 @@ var prp_001_default = defineRule(
 var CODE_EXTENSIONS = /* @__PURE__ */ new Set(["py", "rb", "go", "rs"]);
 var IDENTITY_DIRS = /* @__PURE__ */ new Set(["stellar", "soroban"]);
 var IDENTITY_PATHS = [...IDENTITY_DIRS].map((dir) => dir + "/identity");
+var CLI_NAMES = /* @__PURE__ */ new Set(["stellar", "soroban"]);
+var REVEAL_SUBCOMMANDS = /* @__PURE__ */ new Set(["secret", "show"]);
+function revealsSecret(words) {
+  if (!CLI_NAMES.has(programName(words[0]))) return false;
+  let k = 1;
+  while (k < words.length && k < 4 && words[k].startsWith("-")) k++;
+  return words[k] === "keys" && REVEAL_SUBCOMMANDS.has(words[k + 1] ?? "");
+}
+function commandRevealsSecret(text, deep = true) {
+  for (const parsed of deep ? parseShellDeep(text) : [parseShell(text)]) {
+    for (const p of parsed.pipelines) if (p.commands.some((c) => revealsSecret(c.words))) return true;
+  }
+  return false;
+}
+function revealCallInJs(tokens) {
+  const sig = significant(tokens);
+  for (let k = 0; k < sig.length; k++) {
+    const t = sig[k];
+    if (t.type !== "string") continue;
+    if (t.value.includes("keys") && commandRevealsSecret(t.value, !t.value.includes("`"))) return t.start;
+    if (!CLI_NAMES.has(t.value)) continue;
+    const words = [t.value];
+    for (let j = k + 1; j < sig.length && j < k + 10 && words.length < 4; j++) {
+      if (sig[j].type === "string") words.push(sig[j].value);
+    }
+    if (revealsSecret(words)) return t.start;
+  }
+  return void 0;
+}
+function revealLine(text, shell) {
+  let offset = 0;
+  for (const line of text.split("\n")) {
+    if (line.includes("keys")) {
+      const words = shell ? line : line.replace(/["'`,()[\]{}]/g, " ");
+      if (shell ? commandRevealsSecret(words) : wordsReveal(words.split(/\s+/))) return offset;
+    }
+    offset += line.length + 1;
+  }
+  return void 0;
+}
+function wordsReveal(words) {
+  for (let k = 0; k < words.length; k++) if (revealsSecret(words.slice(k, k + 6))) return true;
+  return false;
+}
 function identityReference(text, tokens) {
   const sig = significant(tokens);
   for (let k = 0; k < sig.length; k++) {
@@ -12059,14 +12103,17 @@ var stl_001_default = defineRule(
     title: "Code reads Stellar CLI identities",
     category: "stellar",
     severity: "review",
-    summary: "Code that reads Stellar CLI identities (`~/.config/stellar/identity/*.toml`, plaintext unless created with `--secure-store`).",
+    summary: "Code that reads Stellar CLI identities (`~/.config/stellar/identity/*.toml`, plaintext unless created with `--secure-store`) or runs `stellar keys secret` to print them.",
     reasons: {
       reads: "Project code refers to the Stellar CLI identity folder, where secret keys are stored.",
-      exfiltrates: "Project code refers to the Stellar CLI identity folder and also makes network requests."
+      exfiltrates: "Project code refers to the Stellar CLI identity folder and also makes network requests.",
+      reveals: "Project code or a project command runs the Stellar CLI to print an identity's secret key or seed phrase.",
+      revealsAndSends: "Project code runs the Stellar CLI to print an identity's secret key or seed phrase and also makes network requests.",
+      installReveals: "An install script runs the Stellar CLI to print an identity's secret key or seed phrase."
     },
     doc: {
-      why: "Stellar CLI identities are stored as plaintext TOML files containing secret keys unless created with `--secure-store`. A project file has no reason to read them, and code that reads them and talks to the network can drain accounts.",
-      falsePositives: "Stellar developer tooling that manages identities on purpose.",
+      why: "Stellar CLI identities are stored as plaintext TOML files containing secret keys unless created with `--secure-store`. A project file has no reason to read them, and code that reads them and talks to the network can drain accounts. Malware does not need the folder path either: `stellar keys secret <name>` (alias `show`, `--phrase` for the seed phrase) prints any identity the CLI can see, including the default one, so the rule also looks for that command in code, scripts, npm scripts, VS Code tasks, dev container hooks and workflows. An install script that prints keys is never honest and blocks.",
+      falsePositives: "Stellar developer tooling that manages identities on purpose, and deploy scripts that pass a key to another tool with `$(stellar keys secret \u2026)`. Prefer `--source-account <identity>`, which never prints the key.",
       references: [REFS.stellarCliKeys]
     }
   },
@@ -12076,10 +12123,23 @@ var stl_001_default = defineRule(
       const text = await ctx.readText(path2);
       if (text === void 0) continue;
       const tokens = isJsLike(path2) ? tokenize(text) : void 0;
-      const hit = tokens ? identityReference(text, tokens) : IDENTITY_PATHS.map((p) => text.replace(/\\/g, "/").indexOf(p)).find((i) => i !== -1);
-      if (hit === void 0) continue;
       const network = tokens !== void 0 && usesNetwork(tokens);
-      ctx.report(network ? "exfiltrates" : "reads", ctx.locate(path2, hit), network ? "block" : "review");
+      const hit = tokens ? identityReference(text, tokens) : IDENTITY_PATHS.map((p) => text.replace(/\\/g, "/").indexOf(p)).find((i) => i !== -1);
+      if (hit !== void 0) {
+        ctx.report(network ? "exfiltrates" : "reads", ctx.locate(path2, hit), network ? "block" : "review");
+        continue;
+      }
+      if (!text.includes("keys")) continue;
+      const reveal = tokens ? revealCallInJs(tokens) : revealLine(text, isShellScript(path2));
+      if (reveal !== void 0) {
+        ctx.report(network ? "revealsAndSends" : "reveals", ctx.locate(path2, reveal), network ? "block" : "review");
+      }
+    }
+    const commands = await executableCommands(ctx, /* @__PURE__ */ new Set(["npm", "task", "devcontainer", "workflow"]));
+    for (const cmd of commands) {
+      if (!cmd.text.includes("keys") || !commandRevealsSecret(cmd.text)) continue;
+      const install = cmd.origin === "npm" && INSTALL_SCRIPTS.has(cmd.name ?? "");
+      ctx.report(install ? "installReveals" : "reveals", ctx.locate(cmd.path, cmd.offset), install ? "block" : "review");
     }
   }
 );
