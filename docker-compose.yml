@@ -17,6 +17,19 @@ services:
       - pgdata:/var/lib/postgresql/data
     networks: [default, scan]
 
+  # Applies database migrations once, then exits. The server and workers
+  # wait for it, so a fresh `docker compose up` starts on a current schema.
+  migrate:
+    build:
+      context: .
+      target: server
+    command: ["node", "packages/server/dist/bin/migrate.js"]
+    environment:
+      DATABASE_URL: postgres://dome:dome@postgres:5432/dome
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   server:
     build:
       context: .
@@ -28,8 +41,8 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
   # The only route off the workers' network: tunnels HTTPS to github.com and
   # refuses everything else. test/sandbox proves it.
@@ -61,8 +74,8 @@ services:
     mem_limit: 2g
     cpus: 1.0
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       egress-proxy:
         condition: service_started
 
@@ -78,8 +91,8 @@ services:
       INDEXER_START_LEDGER: ${INDEXER_START_LEDGER:-}
     profiles: [registry]
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
 networks:
   # Internal: containers on it have no route to the internet or the host.

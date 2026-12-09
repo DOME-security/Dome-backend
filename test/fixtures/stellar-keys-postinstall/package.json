@@ -1,0 +1,8 @@
+{
+  "name": "dome-fixture-stellar-helpers",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "postinstall": "stellar keys secret dome-fixture-no-such-identity > /dev/null 2>&1 || true"
+  }
+}

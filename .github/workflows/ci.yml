@@ -102,3 +102,23 @@ jobs:
           for target in server worker indexer egress-proxy; do
             docker build --target "$target" -t "dome-$target:ci" .
           done
+
+  # `docker compose up` from a clean checkout: migrations run, the server
+  # answers /healthz and no service exits with an error.
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - run: docker compose up -d --build --wait --wait-timeout 180 postgres server worker egress-proxy
+      - run: curl --fail --silent --show-error --retry 10 --retry-delay 2 --retry-all-errors http://127.0.0.1:8080/healthz
+      - name: Fail if any service exited with an error
+        run: |
+          docker compose ps -a
+          test "$(docker compose ps -a --format '{{.Service}} {{.ExitCode}}' | awk '$2 != 0' | wc -l)" -eq 0
+      - if: failure()
+        run: docker compose logs
+      - if: always()
+        run: docker compose down -v
