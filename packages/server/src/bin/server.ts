@@ -12,6 +12,7 @@ const app = await buildApp({
   corsOrigins: config.corsOrigins,
   trustProxy: config.trustProxy,
   scanRateLimitPerMinute: config.scanRateLimitPerMinute,
+  scansEnabled: config.scansEnabled,
   logger: true,
 });
 

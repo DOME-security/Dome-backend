@@ -8,6 +8,8 @@ export interface ServerConfig {
   corsOrigins: string[];
   trustProxy: boolean;
   scanRateLimitPerMinute: number;
+  /** SCANS_ENABLED=false on deployments without scan workers. */
+  scansEnabled: boolean;
   registry:
     | { rpcUrl: string; contractId: string; networkPassphrase: string; signerSecret: string | undefined }
     | undefined;
@@ -52,6 +54,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     corsOrigins: (env.CORS_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean),
     trustProxy: env.TRUST_PROXY === 'true',
     scanRateLimitPerMinute: int(env, 'SCAN_RATE_LIMIT_PER_MINUTE', 10),
+    scansEnabled: env.SCANS_ENABLED !== 'false',
     registry:
       rpcUrl && contractId && networkPassphrase
         ? { rpcUrl, contractId, networkPassphrase, signerSecret: env.REGISTRY_SIGNER_SECRET || undefined }

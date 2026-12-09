@@ -24,14 +24,18 @@ export function presentScan(job: ScanJob) {
   };
 }
 
-export function scanRoutes(app: FastifyInstance, store: Store, rateLimitPerMinute: number): void {
+export const SCANS_DISABLED_ERROR =
+  'this deployment runs no scan workers; scan with the CLI (npx @dome-security/cli scan .) or the GitHub Action';
+
+export function scanRoutes(app: FastifyInstance, store: Store, rateLimitPerMinute: number, scansEnabled = true): void {
   app.post<{ Body: { url: string; ref?: string } }>(
     '/v1/scans',
     {
       config: { rateLimit: { max: rateLimitPerMinute, timeWindow: '1 minute' } },
       schema: {
         summary: 'Queue a scan of a public GitHub repository',
-        description: 'Scans the default branch (or `ref`). Returns 200 with the existing scan when an identical one is already queued or running.',
+        description:
+          'Scans the default branch (or `ref`). Returns 200 with the existing scan when an identical one is already queued or running, and 503 on deployments that run no scan workers.',
         tags: ['scans'],
         body: {
           type: 'object',
@@ -42,10 +46,11 @@ export function scanRoutes(app: FastifyInstance, store: Store, rateLimitPerMinut
             ref: { type: 'string', maxLength: 200, description: 'Branch or tag name' },
           },
         },
-        response: { 200: createdScanSchema, 202: createdScanSchema, 400: errorSchema, 429: errorSchema },
+        response: { 200: createdScanSchema, 202: createdScanSchema, 400: errorSchema, 429: errorSchema, 503: errorSchema },
       },
     },
     async (req, reply) => {
+      if (!scansEnabled) return reply.code(503).send({ error: SCANS_DISABLED_ERROR });
       const parsed = parseRepoUrl(req.body.url);
       if (!parsed) return reply.code(400).send({ error: 'url must be a public https://github.com/<owner>/<repo> URL' });
       const ref = req.body.ref ?? null;

@@ -20,6 +20,7 @@ Build any of them with `docker build --target <service> .`.
 | `CORS_ORIGINS` | server | Comma-separated origins allowed to call the API from a browser (the `dome-frontend` origin) |
 | `TRUST_PROXY` | server | `true` behind a load balancer, so rate limits see client addresses |
 | `SCAN_RATE_LIMIT_PER_MINUTE` | server | Scan requests per client per minute (default 10) |
+| `SCANS_ENABLED` | server | `false` on deployments that run no workers: `POST /v1/scans` answers 503 instead of queueing scans nothing will run |
 | `STELLAR_RPC_URL`, `REGISTRY_CONTRACT_ID`, `STELLAR_NETWORK_PASSPHRASE` | server, indexer | Dome Registry location; set all three or none |
 | `REGISTRY_SIGNER_SECRET` | server | Signing key for publishing attestations; omit to disable publishing |
 | `ATTESTATION_POLICY` | server | Which scans are attested: `wave` (default: repositories on the Stellar Wave list), `all` or `off`. See [attestation.md](attestation.md) |

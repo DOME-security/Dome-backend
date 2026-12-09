@@ -12,6 +12,8 @@ export interface AppOptions {
   corsOrigins?: string[];
   trustProxy?: boolean;
   scanRateLimitPerMinute?: number;
+  /** False on deployments that run no scan workers: POST /v1/scans then answers 503 instead of queueing forever. */
+  scansEnabled?: boolean;
   logger?: boolean;
   /** Called for every route as it is registered; the OpenAPI generator uses it. */
   onRoute?: (route: RouteOptions) => void;
@@ -65,7 +67,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     },
     async () => ({ ok: true }),
   );
-  scanRoutes(app, options.store, options.scanRateLimitPerMinute ?? 10);
+  scanRoutes(app, options.store, options.scanRateLimitPerMinute ?? 10, options.scansEnabled ?? true);
   repoRoutes(app, options.store);
   indicatorRoutes(app, options.store);
   webhookRoutes(app, options.store, options.webhookSecret);
