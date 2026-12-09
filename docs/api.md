@@ -22,7 +22,8 @@ curl -X POST https://<api-host>/v1/scans \
 `202 Accepted` with `{ "id", "status": "queued", "links": { "self" } }` and a
 `Location` header. If the same repository and ref is already queued or
 running, the existing scan is returned with `200`. Rate limited per client
-(`429` when exceeded).
+(`429` when exceeded). Deployments that run no scan workers
+(`SCANS_ENABLED=false`) answer `503` and queue nothing.
 
 ## `GET /v1/scans/:id`
 

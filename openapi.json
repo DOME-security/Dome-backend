@@ -721,7 +721,7 @@
     "/v1/scans": {
       "post": {
         "summary": "Queue a scan of a public GitHub repository",
-        "description": "Scans the default branch (or `ref`). Returns 200 with the existing scan when an identical one is already queued or running.",
+        "description": "Scans the default branch (or `ref`). Returns 200 with the existing scan when an identical one is already queued or running, and 503 on deployments that run no scan workers.",
         "tags": [
           "scans"
         ],
@@ -829,6 +829,24 @@
           },
           "429": {
             "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Not configured",
             "content": {
               "application/json": {
                 "schema": {

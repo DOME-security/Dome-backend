@@ -66,6 +66,16 @@ describe('GET /v1/scans/:id', () => {
 });
 
 describe('POST /v1/scans', () => {
+  it('answers 503 without queueing when the deployment runs no scan workers', async () => {
+    const noWorkers = await buildApp({ store, scansEnabled: false });
+    const res = await noWorkers.inject({ method: 'POST', url: '/v1/scans', payload: { url: 'https://github.com/o/r' } });
+    expect(res.statusCode).toBe(503);
+    expect(res.json().error).toMatch(/no scan workers/);
+    expect(store.scans.size).toBe(0);
+    expect((await noWorkers.inject({ url: '/healthz' })).statusCode).toBe(200);
+    await noWorkers.close();
+  });
+
   it('queues a scan of a public GitHub repository', async () => {
     const res = await app.inject({ method: 'POST', url: '/v1/scans', payload: { url: 'https://github.com/dome-security/dome-backend' } });
     expect(res.statusCode).toBe(202);
@@ -227,6 +237,8 @@ describe('helpers', () => {
   it('validates configuration', () => {
     expect(() => loadConfig({})).toThrow(ConfigError);
     expect(() => loadConfig({ DATABASE_URL: 'postgres://x', STELLAR_RPC_URL: 'https://rpc' })).toThrow(ConfigError);
+    expect(loadConfig({ DATABASE_URL: 'postgres://x' }).scansEnabled).toBe(true);
+    expect(loadConfig({ DATABASE_URL: 'postgres://x', SCANS_ENABLED: 'false' }).scansEnabled).toBe(false);
     expect(loadConfig({ DATABASE_URL: 'postgres://x', CORS_ORIGINS: 'https://a, https://b' }).corsOrigins).toEqual(['https://a', 'https://b']);
   });
 });
