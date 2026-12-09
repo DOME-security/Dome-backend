@@ -12157,35 +12157,71 @@ function strkeyIsValidSeed(candidate) {
 var CANDIDATE = /\bS[A-Z2-7]{55}\b/g;
 var MAX_TEXT_BYTES = 1024 * 1024;
 var BINARY_EXTENSIONS = /* @__PURE__ */ new Set(["wasm", "node", "so", "dll", "dylib", "exe", "jar", "gz", "tgz", "xz", "bz2", "7z", "rar"]);
+var IDENTITY_FILE = /(?:^|\/)\.(?:stellar|soroban)\/identity\/[^/]+\.toml$/;
+var SECRET_FIELD = /^[ \t]*(?:secret_key|seed_phrase)[ \t]*=/;
+var SEED_PHRASE_FIELD = /^[ \t]*seed_phrase[ \t]*=[ \t]*"/;
+var MNEMONIC_LENGTHS = /* @__PURE__ */ new Set([12, 15, 18, 21, 24]);
+function looksLikeMnemonic(value2) {
+  const end = value2.indexOf('"');
+  if (end === -1) return false;
+  const words = value2.slice(0, end).trim().split(/ +/);
+  return MNEMONIC_LENGTHS.has(words.length) && words.every((w) => /^[a-z]{3,8}$/.test(w));
+}
 var stl_003_default = defineRule(
   {
     id: "DOME-STL-003",
     title: "Hard-coded Stellar secret key",
     category: "stellar",
     severity: "review",
-    summary: "Hard-coded Stellar secret keys (`S\u2026` strkeys with a valid checksum) committed to the repo.",
+    summary: "Hard-coded Stellar secret keys (`S\u2026` strkeys with a valid checksum), committed Stellar CLI identity files and seed phrases.",
     reasons: {
-      secretKey: "A Stellar secret key is committed to the repository."
+      secretKey: "A Stellar secret key is committed to the repository.",
+      identityFile: "A Stellar CLI identity file with a secret key or seed phrase is committed to the repository.",
+      seedPhrase: "A Stellar seed phrase is committed to the repository."
     },
     doc: {
-      why: "Anyone who can read the repository can sign for the account. Only candidates with a valid SEP-23 checksum are reported, so random 56-character strings do not match.",
-      falsePositives: "Throwaway testnet keys in examples. Generate them at runtime instead of committing them.",
-      references: [REFS.strkey]
+      why: "Anyone who can read the repository can sign for the account. Only candidates with a valid SEP-23 checksum are reported, so random 56-character strings do not match. The Stellar CLI can keep identities in a project-local `.stellar/identity/` folder as plaintext TOML; committing that folder publishes every key in it, including seed phrases, which have no `S\u2026` form to look for.",
+      falsePositives: "Throwaway testnet keys in examples. Generate them at runtime instead of committing them, and add `.stellar/` to `.gitignore`.",
+      references: [REFS.strkey, REFS.stellarCliKeys]
     }
   },
   async (ctx) => {
     const candidates = (p) => !isVendored(p) && !isAssetPath(p) && !BINARY_EXTENSIONS.has(extname(p));
     for (const { path: path2, size } of targetsWhere(ctx, candidates)) {
-      if (size < 56 || size > MAX_TEXT_BYTES) continue;
+      const identity = IDENTITY_FILE.test(path2);
+      if (size > MAX_TEXT_BYTES || size < 56 && !identity) continue;
       const bytes = await ctx.readBytes(path2);
       if (!bytes || looksBinary(bytes)) continue;
       const text = await ctx.readText(path2);
       if (text === void 0) continue;
+      if (identity) {
+        let offset2 = 0;
+        for (const line of text.split("\n")) {
+          if (SECRET_FIELD.test(line)) {
+            ctx.report("identityFile", ctx.locate(path2, offset2));
+            break;
+          }
+          offset2 += line.length + 1;
+        }
+        continue;
+      }
+      let reported = false;
       for (const match of text.matchAll(CANDIDATE)) {
         if (strkeyIsValidSeed(match[0])) {
           ctx.report("secretKey", ctx.locate(path2, match.index));
+          reported = true;
           break;
         }
+      }
+      if (reported || extname(path2) !== "toml") continue;
+      let offset = 0;
+      for (const line of text.split("\n")) {
+        const field = SEED_PHRASE_FIELD.exec(line);
+        if (field && looksLikeMnemonic(line.slice(field[0].length))) {
+          ctx.report("seedPhrase", ctx.locate(path2, offset));
+          break;
+        }
+        offset += line.length + 1;
       }
     }
   }
