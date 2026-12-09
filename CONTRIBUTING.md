@@ -37,6 +37,27 @@ The engine reads untrusted repositories, so it must never execute, evaluate or `
 
 ## Releasing (maintainers)
 
-1. `pnpm release:version` applies the pending changesets, then regenerates the engine `VERSION`, `openapi.json`, the rule docs and the committed action bundle. Review and commit the result.
-2. Tag `vX.Y.Z`. The `release-action` workflow builds the bundle on a release commit and prints the SHA that workflows should pin.
-3. Publishing packages to npm is deliberately manual: run `pnpm changeset publish` from a clean checkout with an npm token that is not stored in this repository.
+Releases are cut from `main` by tag. The repository is in changesets
+**pre-release mode** (`.changeset/pre.json`, tag `beta`), so versions come out as
+`X.Y.Z-beta.N` and npm publishes them under the `beta` dist-tag until a
+maintainer runs `pnpm changeset pre exit`.
+
+1. On a branch, run `pnpm release:version`. It applies the pending changesets,
+   then regenerates the engine `VERSION`, `openapi.json`, the rule docs and the
+   committed action bundle. Open a pull request with the result and merge it.
+2. Tag the merge commit with the engine version and push the tag:
+   `git tag v0.2.0-beta.0 && git push origin v0.2.0-beta.0`.
+3. The [`release`](.github/workflows/release.yml) workflow then:
+   - checks that the tag matches the package versions, and that tests and generated files are current;
+   - builds the action bundle on a release commit tagged `action-vX.Y.Z` and prints the SHA to pin;
+   - creates the GitHub release with `openapi.json` and `rules.json` attached;
+   - publishes `@dome-security/engine`, `intel` and `cli` to npm with provenance, from the
+     `npm` environment, which holds the `NPM_TOKEN` secret and requires a maintainer's approval.
+
+`@dome-security/registry-client` is not published until the registry bindings
+it depends on are on npm. The server, worker, indexer and action packages are private.
+
+One-time setup: create the `dome-security` organisation on npm, add an automation
+token as the `NPM_TOKEN` secret of a `npm` environment with required reviewers,
+and after the first publish switch each package to
+[trusted publishing](https://docs.npmjs.com/trusted-publishers) so the token can be deleted.
