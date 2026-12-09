@@ -332,13 +332,23 @@ export function findCodeConstruction(tokens: Token[]): { kind: ConstructionKind;
 
 const NETWORK_IDENTS = new Set(['fetch', 'axios', 'got', 'XMLHttpRequest', 'WebSocket', 'superagent', 'needle', 'ky']);
 
+/**
+ * A network identifier that only names a type or declares a member, such as
+ * `typeof fetch` or `fetch?: Fetcher` in an interface. Neither can send
+ * anything. A real call (`fetch(url)`, `x.fetch(url)`) is still counted.
+ */
+function declarationOnly(sig: Token[], k: number): boolean {
+  if (sig[k - 1]?.value === 'typeof') return true;
+  return sig[k + 1]?.value === '?' && sig[k + 2]?.value === ':';
+}
+
 /** True when code tokens call a network API. */
 export function usesNetwork(tokens: Token[]): boolean {
   const sig = significant(tokens);
   for (let k = 0; k < sig.length; k++) {
     const t = sig[k]!;
     if (t.type !== 'ident') continue;
-    if (NETWORK_IDENTS.has(t.value)) return true;
+    if (NETWORK_IDENTS.has(t.value) && !declarationOnly(sig, k)) return true;
     if ((t.value === 'http' || t.value === 'https' || t.value === 'net' || t.value === 'tls') && sig[k + 1]?.value === '.') {
       const member = sig[k + 2]?.value;
       if (member === 'request' || member === 'get' || member === 'connect') return true;
