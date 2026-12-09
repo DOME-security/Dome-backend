@@ -12335,6 +12335,238 @@ var stl_003_default = defineRule(
   }
 );
 
+// ../engine/src/parsers/cargo.ts
+function isCargoToml(p) {
+  return basename(p) === "Cargo.toml";
+}
+var TABLE_SUFFIXES = ["dependencies", "dev-dependencies", "build-dependencies"];
+function dependencyTable(header) {
+  const h = header.trim();
+  for (const suffix of TABLE_SUFFIXES) {
+    if (h === suffix || h.endsWith("." + suffix)) return {};
+    const at2 = h.lastIndexOf(suffix + ".");
+    if (at2 !== -1 && (at2 === 0 || h[at2 - 1] === ".")) {
+      const name = unquote(h.slice(at2 + suffix.length + 1));
+      if (name && !name.includes(".")) return { single: name };
+    }
+  }
+  return void 0;
+}
+function unquote(s) {
+  const t = s.trim();
+  return t.startsWith('"') && t.endsWith('"') || t.startsWith("'") && t.endsWith("'") ? t.slice(1, -1) : t;
+}
+function stripComment(line) {
+  let quote = "";
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (quote) {
+      if (c === "\\" && quote === '"') i++;
+      else if (c === quote) quote = "";
+    } else if (c === '"' || c === "'") quote = c;
+    else if (c === "#") return line.slice(0, i);
+  }
+  return line;
+}
+function fieldValue(text, field) {
+  for (let at2 = text.indexOf(field); at2 !== -1; at2 = text.indexOf(field, at2 + 1)) {
+    const before = text[at2 - 1];
+    if (before !== void 0 && /[A-Za-z0-9_-]/.test(before)) continue;
+    let i = at2 + field.length;
+    while (text[i] === " " || text[i] === "	") i++;
+    if (text[i] !== "=") continue;
+    i++;
+    while (text[i] === " " || text[i] === "	") i++;
+    const quote = text[i];
+    if (quote !== '"' && quote !== "'") continue;
+    const end = text.indexOf(quote, i + 1);
+    return end === -1 ? void 0 : text.slice(i + 1, end);
+  }
+  return void 0;
+}
+function parseCargoDependencies(text) {
+  const out = [];
+  let table2;
+  let current;
+  let offset = 0;
+  for (const raw of text.split("\n")) {
+    const line = stripComment(raw).trim();
+    const lineOffset = offset;
+    offset += raw.length + 1;
+    if (!line) continue;
+    if (line.startsWith("[")) {
+      const close = line.lastIndexOf("]");
+      const header = line.slice(line.startsWith("[[") ? 2 : 1, close === -1 ? void 0 : close).replace(/]$/, "");
+      table2 = line.startsWith("[[") ? void 0 : dependencyTable(header);
+      current = void 0;
+      if (table2?.single) {
+        current = { key: table2.single, crate: table2.single, offset: lineOffset + raw.indexOf("[") };
+        out.push(current);
+      }
+      continue;
+    }
+    if (!table2) continue;
+    const eq = line.indexOf("=");
+    if (eq <= 0) continue;
+    if (current) {
+      const key2 = unquote(line.slice(0, eq));
+      const value3 = unquote(line.slice(eq + 1));
+      if (key2 === "package" && value3) current.crate = value3;
+      else if (key2 === "git" && value3) current.git = value3;
+      continue;
+    }
+    const key = unquote(line.slice(0, eq));
+    if (!key || key.includes(".")) continue;
+    const value2 = line.slice(eq + 1);
+    const dep = { key, crate: fieldValue(value2, "package") ?? key, offset: lineOffset + raw.indexOf(key) };
+    const git = fieldValue(value2, "git");
+    if (git !== void 0) dep.git = git;
+    out.push(dep);
+  }
+  return out;
+}
+
+// ../engine/src/rules/stl-004.ts
+var NPM_PROTECTED = ["@stellar/stellar-sdk", "@stellar/freighter-api"];
+var OWNED_SCOPE = "@stellar/";
+var NPM_OFFICIAL = /* @__PURE__ */ new Set(["stellar-sdk", "stellar-base", "soroban-client", "js-xdr", "@types/stellar-sdk", "@types/stellar-base"]);
+var NPM_DEPENDENCY_FIELDS = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"];
+var CRATE_PROTECTED = "soroban-sdk";
+var CRATE_OFFICIAL = /* @__PURE__ */ new Set([
+  "soroban-sdk-macros",
+  "soroban-spec",
+  "soroban-spec-rust",
+  "soroban-token-sdk",
+  "soroban-ledger-snapshot",
+  "soroban-auth",
+  "soroban-env-host",
+  "soroban-env-common",
+  "soroban-env-guest",
+  "soroban-env-macros",
+  "soroban-builtin-sdk-macros",
+  "soroban-cli"
+]);
+var OFFICIAL_GIT = /^(?:https:\/\/|ssh:\/\/git@|git@)github\.com[/:]stellar\//i;
+var AFFIXES_BEFORE = ["stellar-", "node-", "js-", "rs-", "real-", "official-"];
+var AFFIXES_AFTER = ["-js", "-ts", "-node", "-rs", "-rust", "-lib", "-core", "-official", "-latest", "-v2"];
+var MAX_NAME = 128;
+function editDistance(a, b, limit) {
+  if (Math.abs(a.length - b.length) > limit) return limit + 1;
+  let prev2 = [];
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    let rowMin = i;
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let d = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d = Math.min(d, prev2[j - 2] + 1);
+      row.push(d);
+      rowMin = Math.min(rowMin, d);
+    }
+    if (rowMin > limit) return limit + 1;
+    prev2 = prev;
+    prev = row;
+  }
+  return prev[b.length];
+}
+function resembles(name, target) {
+  if (name === target || name.length > MAX_NAME) return false;
+  if (editDistance(name, target, target.length >= 10 ? 2 : 1) <= (target.length >= 10 ? 2 : 1)) return true;
+  return AFFIXES_BEFORE.some((p) => name === p + target) || AFFIXES_AFTER.some((s) => name === target + s) || name.replace(/[-_.]/g, "") === target.replace(/[-_.]/g, "");
+}
+function splitScope(name) {
+  if (!name.startsWith("@")) return { scope: "", bare: name };
+  const slash = name.indexOf("/");
+  return slash === -1 ? { scope: "", bare: name } : { scope: name.slice(0, slash + 1), bare: name.slice(slash + 1) };
+}
+function npmLookalike(rawName) {
+  const name = rawName.toLowerCase();
+  if (name.startsWith(OWNED_SCOPE) || NPM_OFFICIAL.has(name)) return void 0;
+  if (name === CRATE_PROTECTED || name.replace(/_/g, "-") === CRATE_PROTECTED) return "crateOnNpm";
+  const { scope, bare } = splitScope(name);
+  for (const protectedName of NPM_PROTECTED) {
+    const target = splitScope(protectedName).bare;
+    if (bare === target || resembles(bare, target)) return "lookalike";
+    if (resembles(name, protectedName)) return "lookalike";
+    const scopeName = scope.slice(1, -1);
+    if (scope && (scopeName === target || resembles(scopeName, target))) return "lookalike";
+  }
+  return void 0;
+}
+function crateLookalike(rawName) {
+  const name = rawName.toLowerCase().replace(/_/g, "-");
+  if (name === CRATE_PROTECTED || CRATE_OFFICIAL.has(name)) return false;
+  return resembles(name, CRATE_PROTECTED);
+}
+function npmRedirect(name, spec) {
+  const s = spec.trim();
+  if (s.startsWith("npm:")) {
+    const target = s.slice(4);
+    const at2 = target.lastIndexOf("@");
+    return (at2 > 0 ? target.slice(0, at2) : target).toLowerCase() === name ? void 0 : "aliased";
+  }
+  if (/^(?:workspace|catalog|link):/.test(s)) return void 0;
+  if (/^(?:git\+|git:|github:|gitlab:|bitbucket:|https?:|file:)/.test(s) || /^[\w.-]+\/[\w.-]+(?:#.*)?$/.test(s)) {
+    return OFFICIAL_GIT.test(s.replace(/^git\+/, "")) || /^(?:github:)?stellar\//.test(s) ? void 0 : "unofficialSource";
+  }
+  return void 0;
+}
+var stl_004_default = defineRule(
+  {
+    id: "DOME-STL-004",
+    title: "Look-alike of a Stellar SDK package",
+    category: "stellar",
+    severity: "review",
+    summary: "Dependencies in `package.json` or `Cargo.toml` that imitate `@stellar/stellar-sdk`, `@stellar/freighter-api` or `soroban-sdk`, or that fetch those names from somewhere else.",
+    reasons: {
+      lookalike: "package.json depends on a package whose name imitates an official Stellar package.",
+      crateOnNpm: "package.json depends on `soroban-sdk`, a Rust crate name that is not an official npm package.",
+      aliased: "package.json installs a different package under the name of an official Stellar package (an `npm:` alias).",
+      unofficialSource: "package.json fetches an official Stellar package name from a git, URL or file source outside github.com/stellar.",
+      crateLookalike: "Cargo.toml depends on a crate whose name imitates soroban-sdk.",
+      crateUnofficialSource: "Cargo.toml fetches soroban-sdk from a git repository outside github.com/stellar."
+    },
+    doc: {
+      why: "A dependency runs code on install (npm lifecycle scripts) or on build (a crate's `build.rs` and procedural macros), and Stellar projects hold signing keys. A one-letter slip such as `stellar-skd`, a dropped scope such as `freighter-api`, or a borrowed name that resolves somewhere else is enough to run a stranger's code with access to them. The `@stellar` npm scope belongs to the Stellar Development Foundation, so look-alikes inside it cannot be squatted and are not reported; neither are the deprecated official names (`stellar-sdk`, `stellar-base`, `soroban-client`, `js-xdr`) or the official `soroban-*` crates. `soroban-sdk` was never an npm package of the SDF and its npm name is unpublished, so anyone can claim it. Confirmed malicious names belong in `packages/intel`, where DOME-IOC-003 blocks them.",
+      falsePositives: "An unrelated package that happens to sit one or two edits from a protected name, or a deliberate fork pinned to your own repository. Check who publishes it; accept it with a hash-pinned `allow` entry.",
+      references: [REFS.npmScopes, REFS.cargoRenames, REFS.npmUnpublish]
+    }
+  },
+  async (ctx) => {
+    for (const { path: path2 } of targetsWhere(ctx, (p) => isPackageJson(p) || isCargoToml(p))) {
+      const text = await ctx.readText(path2);
+      if (text === void 0) continue;
+      if (isCargoToml(path2)) {
+        for (const dep of parseCargoDependencies(text)) {
+          const crate = dep.crate.toLowerCase().replace(/_/g, "-");
+          if (crateLookalike(crate)) ctx.report("crateLookalike", ctx.locate(path2, dep.offset));
+          else if (crate === CRATE_PROTECTED && dep.git !== void 0 && !OFFICIAL_GIT.test(dep.git)) {
+            ctx.report("crateUnofficialSource", ctx.locate(path2, dep.offset));
+          }
+        }
+        continue;
+      }
+      const { root } = parseJsonc(text);
+      for (const field of NPM_DEPENDENCY_FIELDS) {
+        for (const [name, valueNode, keyNode] of properties(child(root, field))) {
+          const location = ctx.locate(path2, keyNode.offset);
+          const lookalike = npmLookalike(name);
+          if (lookalike) {
+            ctx.report(lookalike, location);
+            continue;
+          }
+          const spec = stringValue(valueNode);
+          if (spec !== void 0 && NPM_PROTECTED.includes(name.toLowerCase())) {
+            const redirect = npmRedirect(name.toLowerCase(), spec);
+            if (redirect) ctx.report(redirect, location);
+          }
+        }
+      }
+    }
+  }
+);
+
 // ../engine/src/rules/vsc-001.ts
 var vsc_001_default = defineRule(
   {
@@ -12520,7 +12752,8 @@ var ALL_RULES = [
   ioc_004_default,
   stl_001_default,
   stl_002_default,
-  stl_003_default
+  stl_003_default,
+  stl_004_default
 ];
 
 // ../engine/src/ruleset.ts

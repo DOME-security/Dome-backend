@@ -332,6 +332,22 @@
         "seedPhrase": "A Stellar seed phrase is committed to the repository."
       },
       "docsUrl": "https://github.com/dome-security/dome-backend/blob/main/docs/rules/DOME-STL-003.md"
+    },
+    {
+      "id": "DOME-STL-004",
+      "level": "review",
+      "category": "stellar",
+      "title": "Look-alike of a Stellar SDK package",
+      "description": "Dependencies in `package.json` or `Cargo.toml` that imitate `@stellar/stellar-sdk`, `@stellar/freighter-api` or `soroban-sdk`, or that fetch those names from somewhere else.",
+      "reasons": {
+        "lookalike": "package.json depends on a package whose name imitates an official Stellar package.",
+        "crateOnNpm": "package.json depends on `soroban-sdk`, a Rust crate name that is not an official npm package.",
+        "aliased": "package.json installs a different package under the name of an official Stellar package (an `npm:` alias).",
+        "unofficialSource": "package.json fetches an official Stellar package name from a git, URL or file source outside github.com/stellar.",
+        "crateLookalike": "Cargo.toml depends on a crate whose name imitates soroban-sdk.",
+        "crateUnofficialSource": "Cargo.toml fetches soroban-sdk from a git repository outside github.com/stellar."
+      },
+      "docsUrl": "https://github.com/dome-security/dome-backend/blob/main/docs/rules/DOME-STL-004.md"
     }
   ]
 }
