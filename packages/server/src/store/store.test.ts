@@ -55,6 +55,15 @@ function contract(name: string, make: () => Promise<Store>) {
       expect((await store.latestScan('o', 'r'))?.attestTx).toBe('abc');
     });
 
+    it('takes a scan out of the attestation queue without marking it failed', async () => {
+      const { job } = await store.enqueueScan({ repoUrl: 'https://github.com/o/s', owner: 'o', repo: 's', source: 'api' });
+      await store.claimScan('w', 60_000, 3);
+      await store.completeScan(job.id, result('clean'), { attestable: true, headSha: 'f'.repeat(40) });
+      await store.skipAttestation(job.id);
+      expect(await store.getScan(job.id)).toMatchObject({ attestStatus: 'none', error: null, status: 'done' });
+      expect(await store.pendingAttestations(10)).toEqual([]);
+    });
+
     it('queues an incomplete scan for attestation (published as unreadable)', async () => {
       const { job } = await store.enqueueScan({ repoUrl: 'https://github.com/o/r', owner: 'o', repo: 'r', source: 'api' });
       await store.claimScan('w', 60_000, 3);

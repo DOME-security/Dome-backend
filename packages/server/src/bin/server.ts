@@ -21,13 +21,16 @@ if (config.registry?.signerSecret) {
   const signer = Keypair.fromSecret(config.registry.signerSecret);
   const tick = async () => {
     try {
-      await publishPending({ store, registry, signer, log: (msg, extra) => app.log.warn(extra, msg) });
+      await publishPending({ store, registry, signer, policy: config.attestation, log: (msg, extra) => app.log.warn(extra, msg) });
     } finally {
       timer = setTimeout(tick, 15_000);
     }
   };
   timer = setTimeout(tick, 5_000);
-  app.log.info('publishing attestations to the Dome Registry');
+  app.log.info(
+    { policy: config.attestation.mode, waveRepos: config.attestation.waveRepos.length },
+    'publishing attestations to the Dome Registry',
+  );
 }
 
 const shutdown = async () => {

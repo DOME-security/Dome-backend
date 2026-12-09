@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { scanFiles } from './__fixtures__/run-rule.js';
+import { parseCargoDependencies } from './parsers/cargo.js';
 import { findModuleTail, tokenize } from './parsers/js.js';
 import { downloadsAndRuns, nodeInvocations, parseShellDeep } from './parsers/shell.js';
 import vsc003, { hidesVscode } from './rules/vsc-003.js';
@@ -23,6 +24,15 @@ describe('linear time on adversarial input', () => {
     const text = `module.exports = ${'a+'.repeat(MB / 2)}a`;
     const { ms, value } = timed(() => findModuleTail(text));
     expect(value).toBeUndefined();
+    expect(ms).toBeLessThan(BOUND_MS);
+  });
+
+  it.each([
+    ['unterminated package fields', `[dependencies]\nx = { ${'package = "'.repeat(MB / 16)}`],
+    ['many open quotes', `[dependencies]\nx = ${'"'.repeat(MB)}`],
+    ['a long header', `[${'dependencies.'.repeat(MB / 16)}]`],
+  ])('reads Cargo.toml with %s', (_name, text) => {
+    const { ms } = timed(() => parseCargoDependencies(text));
     expect(ms).toBeLessThan(BOUND_MS);
   });
 

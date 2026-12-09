@@ -1,0 +1,37 @@
+name: Bug report
+description: The CLI, Action, API, worker or indexer does something wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A wrong verdict on a repository has its own forms (false positive, missed detection).
+        Security problems go through the private advisory link instead.
+  - type: dropdown
+    id: package
+    attributes:
+      label: Package
+      options: [cli, action, engine, server (API), worker, indexer, intel, registry-client, docker / deployment]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `dome --version`, the Action ref, or the API's `/v1/version`.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Commands and output. Remove tokens and secret keys before pasting.
+      render: shell
+    validations:
+      required: true

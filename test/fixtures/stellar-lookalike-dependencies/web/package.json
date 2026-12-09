@@ -1,0 +1,10 @@
+{
+  "name": "dome-fixture-vault-web",
+  "version": "0.0.0",
+  "private": true,
+  "dependencies": {
+    "@stellar/stellar-sdk": "npm:stellar-sdk-fixture-fork@14.0.0",
+    "freighter-api": "^4.0.0",
+    "react": "^19.0.0"
+  }
+}

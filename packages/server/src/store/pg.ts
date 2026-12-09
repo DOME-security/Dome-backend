@@ -232,6 +232,10 @@ export class PgStore implements Store {
     }
   }
 
+  async skipAttestation(id: string) {
+    await this.pool.query(`UPDATE scans SET attest_status = 'none' WHERE id = $1 AND attest_status = 'pending'`, [id]);
+  }
+
   async getIndicator(hash: string) {
     const res = await this.pool.query<IndicatorRow>('SELECT * FROM indicators WHERE hash = $1', [hash]);
     return res.rows[0] && toIndicator(res.rows[0]);

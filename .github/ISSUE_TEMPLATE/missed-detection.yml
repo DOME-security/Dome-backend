@@ -1,0 +1,29 @@
+name: Missed detection or new rule
+description: A pattern Dome should catch but does not.
+labels: [detection]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Never paste live malware, working payloads or live attacker URLs.** Describe the
+        pattern and link a public write-up. If it is an evasion of an existing rule,
+        report it privately through the security advisory link instead.
+  - type: textarea
+    id: pattern
+    attributes:
+      label: The pattern
+      description: What the code does, which file runs it, and what triggers it (install, folder open, CI, build).
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Public source
+      description: An advisory, write-up or incident report that documents this pattern being used.
+    validations:
+      required: true
+  - type: textarea
+    id: honest
+    attributes:
+      label: Honest code that looks similar
+      description: What legitimate projects do that a naive rule would flag.
