@@ -10299,6 +10299,12 @@ var REFS = {
     url: "https://developers.stellar.org/docs/tools/cli/agent-cli/reference/architecture"
   },
   strkey: { title: "SEP-23: Strkey encoding", url: "https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0023.md" },
+  freighterStore: { title: "Freighter on the Chrome Web Store", url: "https://chromewebstore.google.com/detail/freighter/bcacfldlkkdogcmkkibnjlakofdplcbk" },
+  xbullStore: { title: "xBull Wallet on the Chrome Web Store", url: "https://chromewebstore.google.com/detail/xbull-wallet/omajpeaffjgmlpmhbfdjepdejoemifpe" },
+  albedoStorage: {
+    title: "Albedo: accounts kept in browser localStorage",
+    url: "https://github.com/stellar-expert/albedo/blob/master/frontend/src/storage/storage-provider.js"
+  },
   stellarLight: { title: "Stellar Light repo-security holds", url: "https://github.com/Stellar-Light/stellarlight/pull/1833" }
 };
 var SHELL_SCRIPT_EXTENSIONS = /* @__PURE__ */ new Set(["sh", "bash", "zsh", "bat", "cmd", "ps1", "command"]);
@@ -12145,28 +12151,59 @@ var stl_001_default = defineRule(
 );
 
 // ../engine/src/rules/stl-002.ts
-var WALLET_STORAGE = [
+var EXTENSION_STORAGE = [
   ["Local Extension", "Settings"].join(" "),
   ["chrome-extension", ""].join("_"),
   ["moz-extension", "/"].join(":/"),
   ["IndexedDB", "chrome-extension"].join("/")
 ];
-var CODE_EXTENSIONS2 = /* @__PURE__ */ new Set(["py", "rb", "go", "rs"]);
+var SITE_STORAGE = [["Local", "Storage"].join(" "), ["level", "db"].join(""), ["storage", "default"].join("/"), "IndexedDB"];
+var STELLAR_WALLETS = [
+  { name: "Freighter", ids: [["bcacfldlkkdog", "cmkkibnjlakofdplcbk"].join("")] },
+  { name: "xBull", ids: [["omajpeaffjgml", "pmhbfdjepdejoemifpe"].join("")] },
+  {
+    name: "Albedo",
+    ids: [["kbojmmmibkfij", "mjgnfgfpngmmgkkpncl"].join(""), ["https+++albedo", "link"].join("."), ["_https://albedo", "link"].join(".")]
+  }
+];
+var STORE_HOSTS = ["chromewebstore.google.com", "chrome.google.com/webstore", "microsoftedge.microsoft.com", "addons.mozilla.org"];
+var CODE_EXTENSIONS2 = /* @__PURE__ */ new Set(["py", "rb", "go", "rs", "ps1"]);
+function stellarWalletReference(text) {
+  let first;
+  for (const wallet of STELLAR_WALLETS) {
+    for (const id of wallet.ids) {
+      for (let at2 = text.indexOf(id); at2 !== -1; at2 = text.indexOf(id, at2 + 1)) {
+        const before = text.slice(Math.max(0, at2 - 120), at2);
+        const lineStart = before.lastIndexOf("\n");
+        if (STORE_HOSTS.some((h) => before.slice(lineStart + 1).includes(h))) continue;
+        if (first === void 0 || at2 < first) first = at2;
+        break;
+      }
+    }
+  }
+  return first;
+}
+function firstOf(text, markers) {
+  const hits = markers.map((m) => text.indexOf(m)).filter((i) => i !== -1);
+  return hits.length > 0 ? Math.min(...hits) : void 0;
+}
 var stl_002_default = defineRule(
   {
     id: "DOME-STL-002",
     title: "Code reads browser wallet extension storage",
     category: "stellar",
     severity: "review",
-    summary: "Code that reads browser wallet extension storage (Freighter and others) from a project file.",
+    summary: "Code that reads browser wallet storage from a project file: any extension's storage, and the Freighter, xBull and Albedo vaults by name.",
     reasons: {
       reads: "Project code refers to browser extension storage, where wallet extensions keep their vaults.",
-      exfiltrates: "Project code refers to browser extension storage and also makes network requests."
+      exfiltrates: "Project code refers to browser extension storage and also makes network requests.",
+      stellarWallet: "Project code refers to a Stellar wallet (Freighter, xBull or Albedo) by its browser storage identifier.",
+      stellarVault: "Project code refers to browser profile storage and to a Stellar wallet (Freighter, xBull or Albedo) by its storage identifier."
     },
     doc: {
-      why: "Developer-targeting malware collects browser extension storage to steal wallet vaults, including Stellar wallets such as Freighter. Application code never needs to read another extension's storage from disk.",
-      falsePositives: "Browser automation and extension development tooling.",
-      references: [REFS.microsoftNext, REFS.abstractTasks]
+      why: "Developer-targeting malware collects browser extension storage to steal wallet vaults. Stellar wallets keep theirs in the browser profile: Freighter and xBull in extension storage under their extension IDs, Albedo in `localStorage` on the albedo.link origin. Application code talks to a wallet through its page API (`@stellar/freighter-api`, the Albedo intent library) and never needs its files on disk. A file that names a Stellar wallet's storage identifier together with a browser profile path is looking for that vault, and blocks.",
+      falsePositives: "Browser automation and extension development tooling, such as end-to-end tests that load Freighter into a test browser (test folders are skipped). Links to a wallet's store page are not reported.",
+      references: [REFS.microsoftNext, REFS.abstractTasks, REFS.freighterStore, REFS.xbullStore, REFS.albedoStorage]
     }
   },
   async (ctx) => {
@@ -12174,10 +12211,17 @@ var stl_002_default = defineRule(
     for (const { path: path2 } of targetsWhere(ctx, candidates)) {
       const text = await ctx.readText(path2);
       if (text === void 0) continue;
-      const hit = WALLET_STORAGE.map((p) => text.indexOf(p)).find((i) => i !== -1);
-      if (hit === void 0) continue;
+      const storage = firstOf(text, EXTENSION_STORAGE);
+      const wallet = stellarWalletReference(text);
+      if (storage === void 0 && wallet === void 0) continue;
+      if (wallet !== void 0) {
+        const profile = storage ?? firstOf(text, SITE_STORAGE);
+        if (profile !== void 0) ctx.report("stellarVault", ctx.locate(path2, wallet), "block");
+        else ctx.report("stellarWallet", ctx.locate(path2, wallet));
+        continue;
+      }
       const network = isJsLike(path2) && usesNetwork(tokenize(text));
-      ctx.report(network ? "exfiltrates" : "reads", ctx.locate(path2, hit), network ? "block" : "review");
+      ctx.report(network ? "exfiltrates" : "reads", ctx.locate(path2, storage), network ? "block" : "review");
     }
   }
 );

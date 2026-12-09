@@ -30,6 +30,12 @@ export const REFS = {
     url: 'https://developers.stellar.org/docs/tools/cli/agent-cli/reference/architecture',
   },
   strkey: { title: 'SEP-23: Strkey encoding', url: 'https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0023.md' },
+  freighterStore: { title: 'Freighter on the Chrome Web Store', url: 'https://chromewebstore.google.com/detail/freighter/bcacfldlkkdogcmkkibnjlakofdplcbk' },
+  xbullStore: { title: 'xBull Wallet on the Chrome Web Store', url: 'https://chromewebstore.google.com/detail/xbull-wallet/omajpeaffjgmlpmhbfdjepdejoemifpe' },
+  albedoStorage: {
+    title: 'Albedo: accounts kept in browser localStorage',
+    url: 'https://github.com/stellar-expert/albedo/blob/master/frontend/src/storage/storage-provider.js',
+  },
   stellarLight: { title: 'Stellar Light repo-security holds', url: 'https://github.com/Stellar-Light/stellarlight/pull/1833' },
 } satisfies Record<string, Reference>;
 
