@@ -296,10 +296,13 @@
       "level": "review",
       "category": "stellar",
       "title": "Code reads Stellar CLI identities",
-      "description": "Code that reads Stellar CLI identities (`~/.config/stellar/identity/*.toml`, plaintext unless created with `--secure-store`).",
+      "description": "Code that reads Stellar CLI identities (`~/.config/stellar/identity/*.toml`, plaintext unless created with `--secure-store`) or runs `stellar keys secret` to print them.",
       "reasons": {
         "reads": "Project code refers to the Stellar CLI identity folder, where secret keys are stored.",
-        "exfiltrates": "Project code refers to the Stellar CLI identity folder and also makes network requests."
+        "exfiltrates": "Project code refers to the Stellar CLI identity folder and also makes network requests.",
+        "reveals": "Project code or a project command runs the Stellar CLI to print an identity's secret key or seed phrase.",
+        "revealsAndSends": "Project code runs the Stellar CLI to print an identity's secret key or seed phrase and also makes network requests.",
+        "installReveals": "An install script runs the Stellar CLI to print an identity's secret key or seed phrase."
       },
       "docsUrl": "https://github.com/dome-security/dome-backend/blob/main/docs/rules/DOME-STL-001.md"
     },
@@ -322,9 +325,11 @@
       "level": "review",
       "category": "stellar",
       "title": "Hard-coded Stellar secret key",
-      "description": "Hard-coded Stellar secret keys (`S…` strkeys with a valid checksum) committed to the repo.",
+      "description": "Hard-coded Stellar secret keys (`S…` strkeys with a valid checksum), committed Stellar CLI identity files and seed phrases.",
       "reasons": {
-        "secretKey": "A Stellar secret key is committed to the repository."
+        "secretKey": "A Stellar secret key is committed to the repository.",
+        "identityFile": "A Stellar CLI identity file with a secret key or seed phrase is committed to the repository.",
+        "seedPhrase": "A Stellar seed phrase is committed to the repository."
       },
       "docsUrl": "https://github.com/dome-security/dome-backend/blob/main/docs/rules/DOME-STL-003.md"
     }

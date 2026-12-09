@@ -1,0 +1,31 @@
+name: False positive
+description: Dome flagged an honest repository.
+labels: [false positive]
+body:
+  - type: input
+    id: rule
+    attributes:
+      label: Rule ID
+      placeholder: DOME-STL-001
+    validations:
+      required: true
+  - type: input
+    id: repo
+    attributes:
+      label: Public repository and commit
+      description: A link to a public repository at a fixed commit, so the finding can be reproduced and the repo added to the false-positive corpus (test/corpus).
+      placeholder: https://github.com/owner/repo/tree/<sha>
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Dome output
+      description: Output of `dome scan <path> --verbose` (or the Action log).
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why is this honest?

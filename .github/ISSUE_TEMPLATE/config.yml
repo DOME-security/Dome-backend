@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a vulnerability or a scanner bypass privately
+    url: https://github.com/DOME-security/Dome-backend/security/advisories/new
+    about: Ways to make the engine execute scanned content, evasions and sandbox escapes. Please do not open a public issue for these.
+  - name: Contracts (Dome Registry on Stellar)
+    url: https://github.com/DOME-security/Dome-contracts/issues
+    about: Issues with the Soroban registry contract or its bindings.
+  - name: Web app
+    url: https://github.com/DOME-security/Dome-frontend/issues
+    about: Issues with the Dome web app.

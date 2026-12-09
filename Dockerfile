@@ -11,11 +11,15 @@ COPY packages ./packages
 RUN pnpm install --frozen-lockfile \
  && pnpm build \
  && pnpm install --frozen-lockfile --prod \
- && rm -rf packages/*/src packages/*/tsconfig*.json packages/action
+ && rm -rf packages/*/src packages/*/tsconfig*.json packages/action \
+ && chmod -R u=rwX,go=rX /app
 
 FROM node:22.20.0-alpine3.22 AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
+# Owned by root and read-only to the service user. Modes are reset in the
+# build stage because COPY keeps the builder's: a checkout made with a
+# restrictive umask or default ACLs otherwise leaves /app unreadable here.
 COPY --from=build --chown=root:root /app /app
 USER node
 

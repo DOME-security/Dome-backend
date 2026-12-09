@@ -27,3 +27,10 @@ describe('DOME-ENV-001 scope', () => {
     expect(await runRule(rule, { '.yarn/releases/yarn-4.cjs': sender, 'dist/server.js': sender })).toEqual([]);
   });
 });
+
+describe('DOME-ENV-001 false positives', () => {
+  it('ignores code that only stores process.env next to a fetch type', async () => {
+    const io = 'export interface Io { env: NodeJS.ProcessEnv; fetch?: typeof fetch }\nexport const io = { env: process.env };\n';
+    expect(await runRule(rule, { 'src/io.ts': io })).toEqual([]);
+  });
+});
