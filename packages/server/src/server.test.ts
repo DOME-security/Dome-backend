@@ -227,6 +227,8 @@ describe('helpers', () => {
   it('validates configuration', () => {
     expect(() => loadConfig({})).toThrow(ConfigError);
     expect(() => loadConfig({ DATABASE_URL: 'postgres://x', STELLAR_RPC_URL: 'https://rpc' })).toThrow(ConfigError);
+    expect(() => loadConfig({ DATABASE_URL: 'postgres://x', ATTESTATION_POLICY: 'sometimes' })).toThrow(ConfigError);
+    expect(loadConfig({ DATABASE_URL: 'postgres://x' }).attestation.mode).toBe('wave');
     expect(loadConfig({ DATABASE_URL: 'postgres://x', CORS_ORIGINS: 'https://a, https://b' }).corsOrigins).toEqual(['https://a', 'https://b']);
   });
 });
@@ -252,6 +254,25 @@ describe('publishPending', () => {
       { owner: 'o', repo: 'r', commit: sha('d'), verdict: 'clean', scanner: 1000, rulesHash: result.tool.rulesHash, reportHash: reportHash(result) },
     ]);
     expect(store.scans.get(job.id)).toMatchObject({ attestStatus: 'published', attestTx: 'txhash' });
+  });
+
+  it('attests only repositories the policy includes and takes the rest out of the queue', async () => {
+    const finish = async (owner: string, repo: string, c: string) => {
+      const { job } = await store.enqueueScan({ repoUrl: `https://github.com/${owner}/${repo}`, owner, repo, source: 'api' });
+      await store.claimScan('w', 60_000, 3);
+      await store.completeScan(job.id, result, { attestable: true, headSha: sha(c) });
+      return job.id;
+    };
+    const wave = await finish('wave-org', 'dapp', '1');
+    const other = await finish('elsewhere', 'app', '2');
+    const attested: string[] = [];
+    const registry = { attest: async (_s: unknown, a: { owner: string; repo: string }) => (attested.push(`${a.owner}/${a.repo}`), 'tx') };
+    const policy = { mode: 'wave' as const, waveRepos: ['wave-org/*'] };
+    expect(await publishPending({ store, signer: Keypair.random(), registry, policy })).toBe(1);
+    expect(attested).toEqual(['wave-org/dapp']);
+    expect(store.scans.get(wave)?.attestStatus).toBe('published');
+    expect(store.scans.get(other)).toMatchObject({ attestStatus: 'none', error: null });
+    expect(await publishPending({ store, signer: Keypair.random(), registry, policy })).toBe(0);
   });
 
   it('holds block results for the notice period and publishes incomplete scans as unreadable', async () => {
