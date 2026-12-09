@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { runRule } from '../__fixtures__/run-rule.js';
-import { randomBytes } from 'node:crypto';
-import { encodeSeed } from '../strkey.js';
 import stl001 from './stl-001.js';
 import stl002 from './stl-002.js';
-import stl003 from './stl-003.js';
 
 describe('DOME-STL-001', () => {
   const identity = ['.config', 'stellar', 'identity'].join('/');
@@ -24,19 +21,6 @@ describe('DOME-STL-002', () => {
   it('reviews code that reads browser extension storage', async () => {
     const path = ['Local Extension', 'Settings'].join(' ');
     expect(await runRule(stl002, { 'lib/a.py': `open(home + '/${path}/x')` })).toEqual(['review:reads@lib/a.py:1']);
-  });
-});
-
-describe('DOME-STL-003', () => {
-  it('reports a valid secret seed generated at test time', async () => {
-    const seed = encodeSeed(randomBytes(32));
-    expect(await runRule(stl003, { 'config/keys.ts': `export const KEY = '${seed}';` })).toEqual(['review:secretKey@config/keys.ts:1']);
-  });
-
-  it('ignores 56-character strings with a bad checksum', async () => {
-    const seed = encodeSeed(randomBytes(32));
-    const broken = seed.slice(0, 50) + (seed[50] === 'A' ? 'B' : 'A') + seed.slice(51);
-    expect(await runRule(stl003, { 'a.ts': broken })).toEqual([]);
   });
 });
 

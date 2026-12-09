@@ -320,9 +320,11 @@
       "level": "review",
       "category": "stellar",
       "title": "Hard-coded Stellar secret key",
-      "description": "Hard-coded Stellar secret keys (`S…` strkeys with a valid checksum) committed to the repo.",
+      "description": "Hard-coded Stellar secret keys (`S…` strkeys with a valid checksum), committed Stellar CLI identity files and seed phrases.",
       "reasons": {
-        "secretKey": "A Stellar secret key is committed to the repository."
+        "secretKey": "A Stellar secret key is committed to the repository.",
+        "identityFile": "A Stellar CLI identity file with a secret key or seed phrase is committed to the repository.",
+        "seedPhrase": "A Stellar seed phrase is committed to the repository."
       },
       "docsUrl": "https://github.com/dome-security/dome-backend/blob/main/docs/rules/DOME-STL-003.md"
     }

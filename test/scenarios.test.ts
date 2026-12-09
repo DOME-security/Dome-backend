@@ -24,6 +24,10 @@ const generated: Record<string, Record<string, string>> = {
   'nextjs-env-exfiltration': {
     '.env': 'NEXT_PUBLIC_SITE=dome-fixture\nAPI_ENDPOINT=aHR0cHM6Ly9kb21lLWZpeHR1cmUuaW52YWxpZC9jb2xsZWN0\n',
   },
+  // A phrase of words outside the BIP-39 list: the shape of a SEP-5 seed phrase, never a usable one.
+  'soroban-committed-identity': {
+    '.stellar/identity/deployer.toml': `seed_phrase = "${Array(6).fill('dome fixture inert nothing').join(' ')}"\n`,
+  },
 };
 
 const scratch = mkdtempSync(path.join(tmpdir(), 'dome-scenarios-'));
@@ -43,7 +47,7 @@ function materialize(name: string): string {
 
 describe('scenario fixtures', () => {
   it('has scenarios', () => {
-    expect(scenarios.length).toBeGreaterThanOrEqual(9);
+    expect(scenarios.length).toBeGreaterThanOrEqual(10);
   });
 
   it.each(scenarios)('%s', async (name) => {
