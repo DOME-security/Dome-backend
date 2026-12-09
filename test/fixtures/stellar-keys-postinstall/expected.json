@@ -1,0 +1,7 @@
+{
+  "verdict": "block",
+  "rules": [
+    "DOME-NPM-001",
+    "DOME-STL-001"
+  ]
+}
