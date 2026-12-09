@@ -1,0 +1,56 @@
+# Hosted API on Fly.io, reading the Dome Registry on Stellar testnet.
+# Runs the API and the indexer. It runs NO scan workers: Fly cannot limit a
+# machine's egress to the GitHub-only proxy the worker sandbox requires
+# (docs/deployment.md), so SCANS_ENABLED=false and scanning stays with the
+# CLI and the GitHub Action. Setup and secrets: docs/deployment.md, "Fly.io".
+app = "dome-api-testnet"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+  build-target = "server"
+
+[deploy]
+  release_command = "node packages/server/dist/bin/migrate.js"
+  strategy = "rolling"
+
+[env]
+  NODE_ENV = "production"
+  PORT = "8080"
+  TRUST_PROXY = "true"
+  SCANS_ENABLED = "false"
+  ATTESTATION_POLICY = "wave"
+  STELLAR_RPC_URL = "https://soroban-testnet.stellar.org"
+  STELLAR_NETWORK_PASSPHRASE = "Test SDF Network ; September 2015"
+  # Dome Registry 0.1.0 on testnet, matching the vendored bindings. Source of
+  # truth: Dome-contracts docs/deployments.md. Update both together.
+  REGISTRY_CONTRACT_ID = "CCHLCPUBLL4ROEFP5PR3JY4LUB32TLNB2KDF3DQLG3R53IK5OUW7TZUY"
+
+[processes]
+  app = "node packages/server/dist/bin/server.js"
+  indexer = "node packages/indexer/dist/bin/indexer.js"
+
+[http_service]
+  processes = ["app"]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 200
+    hard_limit = 250
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/healthz"
+    interval = "15s"
+    timeout = "5s"
+    grace_period = "10s"
+
+[[vm]]
+  processes = ["app", "indexer"]
+  size = "shared-cpu-1x"
+  memory = "512mb"
