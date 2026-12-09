@@ -30,6 +30,12 @@ export const REFS = {
     url: 'https://developers.stellar.org/docs/tools/cli/agent-cli/reference/architecture',
   },
   strkey: { title: 'SEP-23: Strkey encoding', url: 'https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0023.md' },
+  npmScopes: { title: 'npm: About scopes', url: 'https://docs.npmjs.com/about-scopes' },
+  npmUnpublish: { title: 'npm Unpublish Policy', url: 'https://docs.npmjs.com/policies/unpublish' },
+  cargoRenames: {
+    title: 'Cargo: Specifying dependencies (renaming, git sources)',
+    url: 'https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html',
+  },
   stellarLight: { title: 'Stellar Light repo-security holds', url: 'https://github.com/Stellar-Light/stellarlight/pull/1833' },
 } satisfies Record<string, Reference>;
 

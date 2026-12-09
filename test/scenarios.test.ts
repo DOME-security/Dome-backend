@@ -43,7 +43,7 @@ function materialize(name: string): string {
 
 describe('scenario fixtures', () => {
   it('has scenarios', () => {
-    expect(scenarios.length).toBeGreaterThanOrEqual(9);
+    expect(scenarios.length).toBeGreaterThanOrEqual(10);
   });
 
   it.each(scenarios)('%s', async (name) => {
