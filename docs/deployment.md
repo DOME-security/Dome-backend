@@ -31,6 +31,49 @@ Run migrations before starting the server:
 docker run --rm -e DATABASE_URL=... <server-image> node packages/server/dist/bin/migrate.js
 ```
 
+## Fly.io (hosted testnet API)
+
+[`fly.toml`](../fly.toml) runs the API and the indexer against the Dome
+Registry on **Stellar testnet**. It runs **no scan workers**: Fly cannot
+restrict a machine's egress to the GitHub-only proxy described below, so
+the hosted API sets `SCANS_ENABLED=false` and scanning stays with the CLI
+and the GitHub Action. Run workers only where the sandbox below can be
+reproduced.
+
+One-time setup, with [`flyctl`](https://fly.io/docs/flyctl/install/):
+
+```bash
+fly auth login
+fly apps create dome-api-testnet            # or pick another name and update fly.toml and deploy.yml
+fly postgres create --name dome-db-testnet  # or Fly Managed Postgres / any PostgreSQL 16
+fly postgres attach dome-db-testnet -a dome-api-testnet   # sets the DATABASE_URL secret
+
+# The indexer starts here when it has no saved cursor. It must be inside the
+# RPC's retention window, so take the oldest ledger the RPC still serves:
+fly secrets set -a dome-api-testnet INDEXER_START_LEDGER="$(curl -s https://soroban-testnet.stellar.org \
+  -H 'content-type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"getHealth"}' | jq .result.oldestLedger)"
+
+# Optional: the web app's origin, and a dedicated testnet attester key
+# (authorised in the registry; keep it out of the repository and out of shell history).
+fly secrets set -a dome-api-testnet CORS_ORIGINS=https://<frontend-origin>
+
+fly deploy
+curl https://dome-api-testnet.fly.dev/healthz   # {"ok":true}
+```
+
+Migrations run as Fly's release command before each deploy. After the
+first deploy, [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml)
+deploys every change to `main`: set the repository variable
+`FLY_DEPLOY=true` and add a deploy token (`fly tokens create deploy -a dome-api-testnet`)
+as the `FLY_API_TOKEN` secret of a `fly` environment.
+
+When the registry is redeployed (a testnet reset or a new contract version),
+update `REGISTRY_CONTRACT_ID` in `fly.toml` together with the registry
+bindings and a fresh `INDEXER_START_LEDGER`, deploy, then rebuild the index
+with one writer at a time: `fly scale count indexer=0`, run
+`node packages/indexer/dist/bin/indexer.js --rebuild` from `fly ssh console`
+until it has caught up, stop it, and `fly scale count indexer=1`.
+
 ## The worker sandbox
 
 Workers read untrusted repositories. The engine never executes them, and
