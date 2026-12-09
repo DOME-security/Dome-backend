@@ -110,6 +110,8 @@ export interface Store {
    */
   pendingAttestations(limit: number, options?: { blockHoldMs?: number }): Promise<ScanJob[]>;
   markAttested(id: string, outcome: { tx: string } | { error: string }): Promise<void>;
+  /** Takes a scan out of the attestation queue without publishing it (the attestation policy excludes it). */
+  skipAttestation(id: string): Promise<void>;
 
   getIndicator(hash: string): Promise<IndicatorRecord | undefined>;
   /** Active indicators, ordered by hash. */

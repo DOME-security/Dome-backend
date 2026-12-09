@@ -115,6 +115,12 @@ export class MemoryStore implements Store {
     else Object.assign(s, { attestStatus: 'failed', error: outcome.error });
   }
 
+  async skipAttestation(id: string) {
+    const s = this.scans.get(id);
+    if (s?.attestStatus === 'pending') s.attestStatus = 'none';
+  }
+
+
   async getIndicator(hash: string) {
     const row = this.indicators.get(hash);
     if (!row) return undefined;
