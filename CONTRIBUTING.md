@@ -2,6 +2,8 @@
 
 Contributions come through the Stellar Wave Program on Drips. Find an issue labelled `Stellar Wave`, apply in the [Drips Wave app](https://www.drips.network/wave) and wait to be assigned before starting. See the [Drips Wave Terms and Rules](https://docs.drips.network/wave/terms-and-rules).
 
+Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md). Bug reports, false positives and detection requests each have an issue form; security problems go through [private reporting](SECURITY.md).
+
 ## Setup
 
 Requirements: Node 22+, pnpm, Docker (for PostgreSQL and workers).
