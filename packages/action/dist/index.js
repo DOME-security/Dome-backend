@@ -10305,6 +10305,12 @@ var REFS = {
     title: "Albedo: accounts kept in browser localStorage",
     url: "https://github.com/stellar-expert/albedo/blob/master/frontend/src/storage/storage-provider.js"
   },
+  npmScopes: { title: "npm: About scopes", url: "https://docs.npmjs.com/about-scopes" },
+  npmUnpublish: { title: "npm Unpublish Policy", url: "https://docs.npmjs.com/policies/unpublish" },
+  cargoRenames: {
+    title: "Cargo: Specifying dependencies (renaming, git sources)",
+    url: "https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html"
+  },
   stellarLight: { title: "Stellar Light repo-security holds", url: "https://github.com/Stellar-Light/stellarlight/pull/1833" }
 };
 var SHELL_SCRIPT_EXTENSIONS = /* @__PURE__ */ new Set(["sh", "bash", "zsh", "bat", "cmd", "ps1", "command"]);
