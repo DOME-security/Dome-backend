@@ -31,6 +31,9 @@ Run migrations before starting the server:
 docker run --rm -e DATABASE_URL=... <server-image> node packages/server/dist/bin/migrate.js
 ```
 
+`docker compose up` does this for you: the one-shot `migrate` service runs
+first and the server, worker and indexer wait for it to succeed.
+
 ## The worker sandbox
 
 Workers read untrusted repositories. The engine never executes them, and
