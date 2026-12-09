@@ -20,6 +20,7 @@ import type { Rule } from './rule.js';
 import stl001 from './stl-001.js';
 import stl002 from './stl-002.js';
 import stl003 from './stl-003.js';
+import stl004 from './stl-004.js';
 import vsc001 from './vsc-001.js';
 import vsc002 from './vsc-002.js';
 import vsc003 from './vsc-003.js';
@@ -57,6 +58,7 @@ export const ALL_RULES: readonly Rule[] = [
   stl001,
   stl002,
   stl003,
+  stl004,
 ] as Rule[];
 
 export function rulesIn(categories: readonly Category[]): Rule[] {

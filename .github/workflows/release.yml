@@ -1,0 +1,174 @@
+# Runs when a maintainer pushes a release tag vX.Y.Z (or vX.Y.Z-beta.N).
+#
+# 1. action:  builds the action bundle on a release commit tagged
+#             action-vX.Y.Z and prints the SHA workflows should pin.
+# 2. github:  creates the GitHub release, with openapi.json and rules.json
+#             attached so dome-frontend can pin the API contract.
+# 3. npm:     publishes @dome-security/engine, intel and cli with
+#             provenance. Pre-release tags publish under the `beta` dist-tag.
+#
+# The tag must match packages/engine/package.json, which `pnpm release:version`
+# sets. See CONTRIBUTING.md, "Releasing".
+name: release
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@a7487c7e89a18df4991f7f222e4898a00d66ddda # v4.1.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - id: version
+        name: Check the tag matches the package versions
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="$(node -p "require('./packages/engine/package.json').version")"
+          test "$TAG" = "v$version" || { echo "::error::tag $TAG does not match engine version $version"; exit 1; }
+          cli="$(node -p "require('./packages/cli/package.json').version")"
+          test "$cli" = "$version" || { echo "::error::cli is $cli, engine is $version"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          case "$version" in *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;; *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;; esac
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm lint && pnpm build && pnpm test
+      - name: Fail if generated files are stale
+        run: |
+          pnpm openapi
+          pnpm docs:rules
+          pnpm --filter @dome-security/action bundle
+          git diff --exit-code -- openapi.json docs/rules packages/engine/rules.json packages/action/dist/index.js
+
+  action:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: pnpm/action-setup@a7487c7e89a18df4991f7f222e4898a00d66ddda # v4.1.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm build
+      - run: pnpm --filter @dome-security/action bundle
+      - name: Commit the bundle on a release commit and tag it
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --detach
+          git add --force packages/action/dist/index.js
+          git commit --allow-empty -m "chore(release): action bundle for ${TAG}"
+          git tag "action-${TAG}"
+          git push origin "action-${TAG}"
+          echo "Pin: DOME-security/Dome-backend/packages/action@$(git rev-parse HEAD) # action-${TAG}" >> "$GITHUB_STEP_SUMMARY"
+
+  github:
+    needs: [verify, action]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Create the GitHub release with the API contract attached
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          PRERELEASE: ${{ needs.verify.outputs.prerelease }}
+        run: |
+          pin="$(git ls-remote origin "refs/tags/action-${TAG}" | cut -f1)"
+          {
+            echo "## Packages"
+            echo
+            for p in engine intel cli; do
+              echo "- [\`@dome-security/$p@$VERSION\`](https://www.npmjs.com/package/@dome-security/$p/v/$VERSION)"
+            done
+            echo
+            echo "## GitHub Action"
+            echo
+            echo '```yaml'
+            echo "- uses: DOME-security/Dome-backend/packages/action@${pin} # action-${TAG}"
+            echo '```'
+            echo
+            echo "## API contract"
+            echo
+            echo "\`openapi.json\` is attached. Pin it with"
+            echo "\`https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/openapi.json\`."
+            echo
+            echo "## Changes"
+            echo
+            echo "See the package changelogs: [engine](packages/engine/CHANGELOG.md), [cli](packages/cli/CHANGELOG.md), [server](packages/server/CHANGELOG.md)."
+          } > notes.md
+          flags=(--verify-tag --title "$TAG" --notes-file notes.md)
+          if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); fi
+          gh release create "$TAG" openapi.json packages/engine/rules.json "${flags[@]}"
+
+  npm:
+    needs: [verify, github]
+    runs-on: ubuntu-latest
+    # Protect this environment with required reviewers; it holds NPM_TOKEN.
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write # npm provenance
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@a7487c7e89a18df4991f7f222e4898a00d66ddda # v4.1.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm build
+      # In dependency order. registry-client is not published until the
+      # registry bindings are on npm; server and action are private.
+      - name: Publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_PROVENANCE: 'true'
+          DIST_TAG: ${{ needs.verify.outputs.prerelease == 'true' && 'beta' || 'latest' }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          for p in engine intel cli; do
+            name="@dome-security/$p"
+            if npm view "$name@$VERSION" version >/dev/null 2>&1; then
+              echo "$name@$VERSION is already published"
+              continue
+            fi
+            pnpm --filter "$name" publish --access public --tag "$DIST_TAG" --no-git-checks
+          done
+      - name: Smoke-test the published CLI
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          for i in 1 2 3 4 5 6; do npm view "@dome-security/cli@$VERSION" version && break; sleep 10; done
+          mkdir smoke && cd smoke && echo '{}' > package.json
+          npx --yes "@dome-security/cli@$VERSION" --version
+          npx --yes "@dome-security/cli@$VERSION" scan . --no-color || test $? -le 1

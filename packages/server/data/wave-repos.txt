@@ -1,0 +1,11 @@
+# Repositories whose default-branch scans Dome attests on the Dome Registry
+# when ATTESTATION_POLICY=wave (the default). See docs/attestation.md.
+#
+# One `owner/repo` or `owner/*` per line; case does not matter. Add only
+# public repositories listed in the Stellar Wave Program on Drips
+# (https://www.drips.network/wave), and link the listing in the pull request.
+# Operators can replace this file with WAVE_REPOS_FILE or add to it with
+# WAVE_REPOS.
+
+# Dome's own repositories, so the flow runs end to end on testnet.
+DOME-security/*

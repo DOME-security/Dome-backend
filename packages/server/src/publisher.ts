@@ -1,5 +1,6 @@
 import type { Verdict } from '@dome-security/engine';
 import { scannerVersion, type Keypair, type RegistryClient, type RegistryVerdict } from '@dome-security/registry-client';
+import { shouldAttest, type AttestationPolicy } from './attestation-policy.js';
 import { reportHash } from './report-hash.js';
 import type { Store } from './store/types.js';
 
@@ -17,6 +18,8 @@ export interface PublisherOptions {
   signer: Keypair;
   batchSize?: number;
   blockHoldMs?: number;
+  /** Which repositories to attest. Scans it excludes leave the queue unpublished. Default: all. */
+  policy?: AttestationPolicy;
   log?: (msg: string, extra?: Record<string, unknown>) => void;
 }
 
@@ -33,10 +36,15 @@ export async function publishPending({
   signer,
   batchSize = 10,
   blockHoldMs = DEFAULT_BLOCK_HOLD_MS,
+  policy = { mode: 'all', waveRepos: [] },
   log,
 }: PublisherOptions): Promise<number> {
   let published = 0;
   for (const job of await store.pendingAttestations(batchSize, { blockHoldMs })) {
+    if (!shouldAttest(policy, job.owner, job.repo)) {
+      await store.skipAttestation(job.id);
+      continue;
+    }
     const report = job.report;
     if (!report || !job.headSha || !SHA1.test(job.headSha) || !job.verdict || !report.tool.rulesHash) {
       await store.markAttested(job.id, { error: 'scan is not attestable' });

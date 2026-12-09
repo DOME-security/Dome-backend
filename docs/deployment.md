@@ -23,6 +23,8 @@ Build any of them with `docker build --target <service> .`.
 | `SCANS_ENABLED` | server | `false` on deployments that run no workers: `POST /v1/scans` answers 503 instead of queueing scans nothing will run |
 | `STELLAR_RPC_URL`, `REGISTRY_CONTRACT_ID`, `STELLAR_NETWORK_PASSPHRASE` | server, indexer | Dome Registry location; set all three or none |
 | `REGISTRY_SIGNER_SECRET` | server | Signing key for publishing attestations; omit to disable publishing |
+| `ATTESTATION_POLICY` | server | Which scans are attested: `wave` (default: repositories on the Stellar Wave list), `all` or `off`. See [attestation.md](attestation.md) |
+| `WAVE_REPOS_FILE`, `WAVE_REPOS` | server | Replace or extend the bundled Stellar Wave list (`owner/repo` or `owner/*`) |
 | `INDEXER_START_LEDGER` | indexer | First ledger to read when no cursor is saved; must be inside the RPC retention window |
 | `WORKER_ID`, `POLL_INTERVAL_MS`, `JOB_TIMEOUT_MS` | worker | Worker identity and timing |
 
@@ -31,6 +33,9 @@ Run migrations before starting the server:
 ```bash
 docker run --rm -e DATABASE_URL=... <server-image> node packages/server/dist/bin/migrate.js
 ```
+
+`docker compose up` does this for you: the one-shot `migrate` service runs
+first and the server, worker and indexer wait for it to succeed.
 
 ## The worker sandbox
 

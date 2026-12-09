@@ -1,3 +1,5 @@
+import { loadAttestationPolicy, PolicyError, type AttestationPolicy } from './attestation-policy.js';
+
 export interface ServerConfig {
   port: number;
   host: string;
@@ -11,6 +13,8 @@ export interface ServerConfig {
   registry:
     | { rpcUrl: string; contractId: string; networkPassphrase: string; signerSecret: string | undefined }
     | undefined;
+  /** Which scans are attested on chain when a signer is configured. */
+  attestation: AttestationPolicy;
 }
 
 export class ConfigError extends Error {
@@ -35,6 +39,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
   if (registryParts > 0 && registryParts < 3) {
     throw new ConfigError('set all of STELLAR_RPC_URL, REGISTRY_CONTRACT_ID and STELLAR_NETWORK_PASSPHRASE, or none');
   }
+  let attestation: AttestationPolicy;
+  try {
+    attestation = loadAttestationPolicy(env);
+  } catch (error) {
+    if (error instanceof PolicyError) throw new ConfigError(error.message);
+    throw error;
+  }
   return {
     port: int(env, 'PORT', 8080),
     host: env.HOST || '0.0.0.0',
@@ -48,5 +59,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
       rpcUrl && contractId && networkPassphrase
         ? { rpcUrl, contractId, networkPassphrase, signerSecret: env.REGISTRY_SIGNER_SECRET || undefined }
         : undefined,
+    attestation,
   };
 }

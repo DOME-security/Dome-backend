@@ -31,6 +31,7 @@
 | [DOME-STL-001](DOME-STL-001.md) | `stellar` | 🟠 review | Code reads Stellar CLI identities |
 | [DOME-STL-002](DOME-STL-002.md) | `stellar` | 🟠 review | Code reads browser wallet extension storage |
 | [DOME-STL-003](DOME-STL-003.md) | `stellar` | 🟠 review | Hard-coded Stellar secret key |
+| [DOME-STL-004](DOME-STL-004.md) | `stellar` | 🟠 review | Look-alike of a Stellar SDK package |
 
 Default levels are before grading. In a diff scan, a payload finding plus any auto-run surface in the same
 change becomes a block ("An auto-run surface in the same change can trigger it."). In a full scan, a folder-open task plus a fake font

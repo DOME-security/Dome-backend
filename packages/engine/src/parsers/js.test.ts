@@ -89,6 +89,13 @@ describe('network and environment helpers', () => {
     expect(wholeProcessEnv(tokens)).toHaveLength(1);
   });
 
+  it('does not count a network API that is only named in a type or a member declaration', () => {
+    expect(usesNetwork(tokenize('interface Io { env: NodeJS.ProcessEnv; fetch?: typeof fetch }'))).toBe(false);
+    expect(usesNetwork(tokenize('const io = { env: process.env }; type F = typeof fetch;'))).toBe(false);
+    expect(usesNetwork(tokenize('interface Io { fetch?: typeof fetch } await fetch(url);'))).toBe(true);
+    expect(usesNetwork(tokenize('await io.fetch(url, { body: JSON.stringify(process.env) });'))).toBe(true);
+  });
+
   it('collects string arguments of named calls', () => {
     const calls = stringCalls(tokenize("require('./a.woff2'); fs.readFileSync(\"b.png\")"), new Set(['require', 'readFileSync']));
     expect(calls.map((c) => c.arg)).toEqual(['./a.woff2', 'b.png']);

@@ -296,10 +296,13 @@
       "level": "review",
       "category": "stellar",
       "title": "Code reads Stellar CLI identities",
-      "description": "Code that reads Stellar CLI identities (`~/.config/stellar/identity/*.toml`, plaintext unless created with `--secure-store`).",
+      "description": "Code that reads Stellar CLI identities (`~/.config/stellar/identity/*.toml`, plaintext unless created with `--secure-store`) or runs `stellar keys secret` to print them.",
       "reasons": {
         "reads": "Project code refers to the Stellar CLI identity folder, where secret keys are stored.",
-        "exfiltrates": "Project code refers to the Stellar CLI identity folder and also makes network requests."
+        "exfiltrates": "Project code refers to the Stellar CLI identity folder and also makes network requests.",
+        "reveals": "Project code or a project command runs the Stellar CLI to print an identity's secret key or seed phrase.",
+        "revealsAndSends": "Project code runs the Stellar CLI to print an identity's secret key or seed phrase and also makes network requests.",
+        "installReveals": "An install script runs the Stellar CLI to print an identity's secret key or seed phrase."
       },
       "docsUrl": "https://github.com/dome-security/dome-backend/blob/main/docs/rules/DOME-STL-001.md"
     },
@@ -308,10 +311,12 @@
       "level": "review",
       "category": "stellar",
       "title": "Code reads browser wallet extension storage",
-      "description": "Code that reads browser wallet extension storage (Freighter and others) from a project file.",
+      "description": "Code that reads browser wallet storage from a project file: any extension's storage, and the Freighter, xBull and Albedo vaults by name.",
       "reasons": {
         "reads": "Project code refers to browser extension storage, where wallet extensions keep their vaults.",
-        "exfiltrates": "Project code refers to browser extension storage and also makes network requests."
+        "exfiltrates": "Project code refers to browser extension storage and also makes network requests.",
+        "stellarWallet": "Project code refers to a Stellar wallet (Freighter, xBull or Albedo) by its browser storage identifier.",
+        "stellarVault": "Project code refers to browser profile storage and to a Stellar wallet (Freighter, xBull or Albedo) by its storage identifier."
       },
       "docsUrl": "https://github.com/dome-security/dome-backend/blob/main/docs/rules/DOME-STL-002.md"
     },
@@ -320,11 +325,29 @@
       "level": "review",
       "category": "stellar",
       "title": "Hard-coded Stellar secret key",
-      "description": "Hard-coded Stellar secret keys (`S…` strkeys with a valid checksum) committed to the repo.",
+      "description": "Hard-coded Stellar secret keys (`S…` strkeys with a valid checksum), committed Stellar CLI identity files and seed phrases.",
       "reasons": {
-        "secretKey": "A Stellar secret key is committed to the repository."
+        "secretKey": "A Stellar secret key is committed to the repository.",
+        "identityFile": "A Stellar CLI identity file with a secret key or seed phrase is committed to the repository.",
+        "seedPhrase": "A Stellar seed phrase is committed to the repository."
       },
       "docsUrl": "https://github.com/dome-security/dome-backend/blob/main/docs/rules/DOME-STL-003.md"
+    },
+    {
+      "id": "DOME-STL-004",
+      "level": "review",
+      "category": "stellar",
+      "title": "Look-alike of a Stellar SDK package",
+      "description": "Dependencies in `package.json` or `Cargo.toml` that imitate `@stellar/stellar-sdk`, `@stellar/freighter-api` or `soroban-sdk`, or that fetch those names from somewhere else.",
+      "reasons": {
+        "lookalike": "package.json depends on a package whose name imitates an official Stellar package.",
+        "crateOnNpm": "package.json depends on `soroban-sdk`, a Rust crate name that is not an official npm package.",
+        "aliased": "package.json installs a different package under the name of an official Stellar package (an `npm:` alias).",
+        "unofficialSource": "package.json fetches an official Stellar package name from a git, URL or file source outside github.com/stellar.",
+        "crateLookalike": "Cargo.toml depends on a crate whose name imitates soroban-sdk.",
+        "crateUnofficialSource": "Cargo.toml fetches soroban-sdk from a git repository outside github.com/stellar."
+      },
+      "docsUrl": "https://github.com/dome-security/dome-backend/blob/main/docs/rules/DOME-STL-004.md"
     }
   ]
 }
