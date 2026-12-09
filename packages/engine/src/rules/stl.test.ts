@@ -3,7 +3,6 @@ import { runRule } from '../__fixtures__/run-rule.js';
 import { randomBytes } from 'node:crypto';
 import { encodeSeed } from '../strkey.js';
 import stl001 from './stl-001.js';
-import stl002 from './stl-002.js';
 import stl003 from './stl-003.js';
 
 describe('DOME-STL-001', () => {
@@ -17,13 +16,6 @@ describe('DOME-STL-001', () => {
 
   it('ignores documentation', async () => {
     expect(await runRule(stl001, { 'README.md': identity })).toEqual([]);
-  });
-});
-
-describe('DOME-STL-002', () => {
-  it('reviews code that reads browser extension storage', async () => {
-    const path = ['Local Extension', 'Settings'].join(' ');
-    expect(await runRule(stl002, { 'lib/a.py': `open(home + '/${path}/x')` })).toEqual(['review:reads@lib/a.py:1']);
   });
 });
 

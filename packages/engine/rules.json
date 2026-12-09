@@ -308,10 +308,12 @@
       "level": "review",
       "category": "stellar",
       "title": "Code reads browser wallet extension storage",
-      "description": "Code that reads browser wallet extension storage (Freighter and others) from a project file.",
+      "description": "Code that reads browser wallet storage from a project file: any extension's storage, and the Freighter, xBull and Albedo vaults by name.",
       "reasons": {
         "reads": "Project code refers to browser extension storage, where wallet extensions keep their vaults.",
-        "exfiltrates": "Project code refers to browser extension storage and also makes network requests."
+        "exfiltrates": "Project code refers to browser extension storage and also makes network requests.",
+        "stellarWallet": "Project code refers to a Stellar wallet (Freighter, xBull or Albedo) by its browser storage identifier.",
+        "stellarVault": "Project code refers to browser profile storage and to a Stellar wallet (Freighter, xBull or Albedo) by its storage identifier."
       },
       "docsUrl": "https://github.com/dome-security/dome-backend/blob/main/docs/rules/DOME-STL-002.md"
     },
