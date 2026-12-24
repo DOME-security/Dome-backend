@@ -21,7 +21,8 @@ curl -X POST https://<api-host>/v1/scans \
 
 `202 Accepted` with `{ "id", "status": "queued", "links": { "self" } }` and a
 `Location` header. If the same repository and ref is already queued or
-running, the existing scan is returned with `200`. Rate limited per client
+running, the existing scan is returned with `200`. Bodies larger than 4 KiB or
+exceeding the JSON nesting depth budget are rejected (`413` / `400`). Rate limited per client
 (`429` when exceeded). Deployments that run no scan workers
 (`SCANS_ENABLED=false`) answer `503` and queue nothing.
 
@@ -87,8 +88,10 @@ reads.
 
 ## `POST /v1/webhooks/github`
 
-GitHub App deliveries. The `X-Hub-Signature-256` header is verified over the
-raw body; invalid signatures get `401`. Pull request `opened`, `synchronize`,
+GitHub App deliveries (up to GitHub's 25 MiB maximum payload size; larger
+deliveries get `413`). The `X-Hub-Signature-256` header is verified over the
+raw body before JSON parsing; missing or invalid signatures get `401` without
+parsing the payload, and deeply nested JSON is rejected with `400`. Pull request `opened`, `synchronize`,
 `reopened` and `ready_for_review` events queue a diff scan of the pull
 request head; pushes to the default branch queue a full scan. Other events
 are acknowledged with `202 { "ignored": "<reason>" }`.

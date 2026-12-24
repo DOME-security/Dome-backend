@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { parseRepoUrl } from '../github.js';
+import { SCAN_BODY_LIMIT_BYTES } from '../payload-guard.js';
 import { reportHash } from '../report-hash.js';
 import { createdScanSchema, errorSchema, scanSchema } from '../schemas.js';
 import type { ScanJob, Store } from '../store/types.js';
@@ -31,6 +32,7 @@ export function scanRoutes(app: FastifyInstance, store: Store, rateLimitPerMinut
   app.post<{ Body: { url: string; ref?: string } }>(
     '/v1/scans',
     {
+      bodyLimit: SCAN_BODY_LIMIT_BYTES,
       config: { rateLimit: { max: rateLimitPerMinute, timeWindow: '1 minute' } },
       schema: {
         summary: 'Queue a scan of a public GitHub repository',
@@ -46,7 +48,7 @@ export function scanRoutes(app: FastifyInstance, store: Store, rateLimitPerMinut
             ref: { type: 'string', maxLength: 200, description: 'Branch or tag name' },
           },
         },
-        response: { 200: createdScanSchema, 202: createdScanSchema, 400: errorSchema, 429: errorSchema, 503: errorSchema },
+        response: { 200: createdScanSchema, 202: createdScanSchema, 400: errorSchema, 413: errorSchema, 429: errorSchema, 503: errorSchema },
       },
     },
     async (req, reply) => {

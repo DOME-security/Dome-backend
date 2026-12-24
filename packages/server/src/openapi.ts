@@ -21,6 +21,7 @@ const STATUS_TEXT: Record<string, string> = {
   '400': 'Invalid request',
   '401': 'Unauthorized',
   '404': 'Not found',
+  '413': 'Payload too large',
   '429': 'Rate limit exceeded',
   '503': 'Not configured',
 };
