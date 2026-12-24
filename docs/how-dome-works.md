@@ -8,7 +8,7 @@ This page holds the detail that used to live in the README.
 - **Payload detection:** fake fonts checked by format header fields rather than magic bytes, assets referenced from execution positions, code appended after the module body in JS/TS config files, heavy whitespace padding, runtime code construction (`eval`, `new Function`, `vm.runIn*`), `.env` exfiltration and clock-rewinding force-push propagation scripts (`DOME-AST-*`, `DOME-CFG-*`, `DOME-ENV-*`, `DOME-PRP-*`).
 - **Known indicators and Stellar-specific rules:** known-bad file hashes, published campaign markers, malicious npm packages and C2 domains, kept in `packages/intel` data files so they update without a release (`DOME-IOC-*`); plus code that reads Stellar CLI identities or browser wallet storage, and committed Stellar secret keys (`DOME-STL-*`).
 - **Graded verdicts, not alarm floods:** 🔴 **block** for payloads and indicator matches (fails the check), 🟠 **review** when an auto-run surface is added or changed, ⚪ **info** for context. Combinations escalate: `DOME-VSC-001` alone is review; with `DOME-AST-001` in the same change it is block. Reasons never quote text chosen by the scanned repo.
-- **Three ways to scan:** the `dome` CLI (`dome scan`, `dome sweep`, `dome sweep-remote`, `dome intel update`, `dome init`) with text, JSON, SARIF and Markdown output; a fork-safe GitHub Action (`pull_request` only, `contents: read`, `report` or `enforce` mode); and a REST API and a GitHub App webhook endpoint that power `dome-frontend`. Org-wide install, private repositories and scheduled sweeps are planned (see [Roadmap](roadmap.md)).
+- **Three ways to scan:** the `dome` CLI (`dome scan`, `dome explain`, `dome rules list`, `dome sweep`, `dome sweep-remote`, `dome intel update`, `dome init`) with text, JSON, SARIF and Markdown output; a fork-safe GitHub Action (`pull_request` only, `contents: read`, `report` or `enforce` mode); and a REST API and a GitHub App webhook endpoint that power `dome-frontend`. Org-wide install, private repositories and scheduled sweeps are planned (see [Roadmap](roadmap.md)).
 - **Per-repo configuration:** an optional `.dome.yml` marks fixtures, accepts a reviewed task by content hash and raises severities. It can never lower a block caused by a known indicator.
 
 ## How findings are graded
@@ -33,7 +33,7 @@ packages/
 │   ├── rules/        One file per rule, each with fixtures and tests
 │   └── report/       text, json, sarif, markdown reporters
 ├── intel/            Versioned indicator data (hashes, packages, domains, markers) + loader
-├── cli/              `dome scan`, `dome sweep`, `dome sweep-remote`, `dome intel`, `dome init`
+├── cli/              `dome scan`, `dome explain`, `dome rules`, `dome sweep`, `dome sweep-remote`, `dome intel`, `dome init`
 ├── action/           The GitHub Action (bundled; used as dome-security/dome-backend/packages/action@<sha>)
 ├── server/           Fastify REST API + GitHub App webhooks
 ├── worker/           Scan workers pulling jobs from a queue; run in the sandbox defined by Dockerfile and docker-compose.yml

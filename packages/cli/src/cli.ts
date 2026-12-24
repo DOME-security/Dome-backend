@@ -1,6 +1,8 @@
 import { VERSION } from '@dome-security/engine';
+import { runExplain } from './commands/explain.js';
 import { runInit } from './commands/init.js';
 import { runIntel } from './commands/intel.js';
+import { runRules } from './commands/rules.js';
 import { runScan } from './commands/scan.js';
 import { runSweep } from './commands/sweep.js';
 import { runSweepRemote } from './commands/sweep-remote.js';
@@ -12,6 +14,8 @@ export const HELP = `dome ${VERSION}: find code a repository will run without as
 
 Usage:
   dome scan <path|https-url> [--diff base...head] [--format text|json|sarif|markdown]
+  dome explain <RULE-ID|reasonKey> | --report <file> --finding <n>
+  dome rules list [--category autorun|payload|intel|stellar] [--format text|json]
   dome sweep <folder>
   dome sweep-remote --list <file> [--out <file>]
   dome intel <update|status>
@@ -23,6 +27,8 @@ It never executes them.
 
 const COMMANDS: Record<string, (args: string[], io: Io) => Promise<number>> = {
   scan: runScan,
+  explain: runExplain,
+  rules: runRules,
   sweep: runSweep,
   'sweep-remote': runSweepRemote,
   intel: runIntel,
