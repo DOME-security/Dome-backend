@@ -71,6 +71,10 @@ npx @dome-security/cli scan https://github.com/owner/repo
 
 # 3. Review only what a contributor's pull request changes
 git fetch origin pull/123/head:pr-123 && npx @dome-security/cli scan . --diff main...pr-123
+
+# 4. Read offline documentation for a rule or list bundled rules in the terminal
+npx @dome-security/cli explain DOME-VSC-001
+npx @dome-security/cli rules list --category stellar
 ```
 
 Exit codes: `0` nothing found, `1` review, `2` block, `3` could not check.
